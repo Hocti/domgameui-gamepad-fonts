@@ -1,0 +1,67 @@
+:root {
+	color-scheme: dark;
+}
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	padding: 20px;
+	background: #0d1117;
+	color: #c9d1d9;
+	font-family: system-ui, sans-serif;
+}
+header h1 {
+	margin: 0 0 4px;
+}
+header p {
+	margin: 0 0 10px;
+	color: #8b949e;
+}
+header label {
+	font-size: 13px;
+}
+.sheet {
+	margin: 18px 0;
+}
+.sheet h2 {
+	font-size: 14px;
+	color: #8b949e;
+	margin: 0 0 8px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+.grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.cell {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	width: 84px;
+}
+.pad-glyph {
+	line-height: 1;
+	display: inline-block;
+}
+.cell small {
+	font-size: 11px;
+	color: #6e7681;
+}
+
+/* keyboard sheet — rows of variable-width caps rendered in the keyboard font */
+.kb {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	overflow-x: auto;
+}
+.kb-row {
+	white-space: nowrap;
+}
+.kb .pad-glyph {
+	color: #e6edf3;
+}

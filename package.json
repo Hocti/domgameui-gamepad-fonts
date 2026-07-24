@@ -1,0 +1,60 @@
+{
+	"name": "gamepad_fonts",
+	"version": "1.0.0",
+	"description": "COLR/CPAL colour webfonts of Xbox / PlayStation / Switch controller button glyphs, built from simple SVGs",
+	"type": "module",
+	"module": "./dist/gamepad_fonts.mjs",
+	"types": "./dist/types/index.d.ts",
+	"unpkg": "./dist/gamepad_fonts.iife.js",
+	"exports": {
+		".": {
+			"types": "./dist/types/index.d.ts",
+			"development": "./src/index.ts",
+			"import": {
+				"development": "./src/index.ts",
+				"default": "./dist/gamepad_fonts.mjs"
+			}
+		}
+	},
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build && tsc -p tsconfig.build.json",
+		"preview": "vite preview",
+		"gen:svg": "python scripts/gen_svg.py",
+		"build:fonts": "python scripts/build_fonts.py",
+		"fonts": "python scripts/gen_svg.py && python scripts/build_fonts.py",
+		"test": "vitest run --passWithNoTests",
+		"typecheck": "tsc --noEmit -p tsconfig.demo.json",
+		"clean": "rm -rf dist .turbo"
+	},
+	"keywords": [
+		"gamepad",
+		"controller",
+		"xbox",
+		"playstation",
+		"switch",
+		"webfont",
+		"colr",
+		"cpal",
+		"icon-font"
+	],
+	"author": "hocti",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/Hocti/gamepad_fonts/"
+	},
+	"readme": "README.md",
+	"files": [
+		"./dist/",
+		"LICENSE",
+		"package.json",
+		"README.md"
+	],
+	"devDependencies": {
+		"@mono/configs": "workspace:*",
+		"typescript": "latest",
+		"vite": "latest",
+		"vitest": "^4.1.10"
+	}
+}
