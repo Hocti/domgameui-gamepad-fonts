@@ -48,13 +48,15 @@ const STYLE_ID = 'gamepad-fonts-face';
  * Safe to call repeatedly; pass a ShadowRoot to install inside a shadow DOM.
  */
 export function installPadFonts(root: Document | ShadowRoot = document): void {
-	const doc = root instanceof Document ? root : root.ownerDocument;
-	const host: Document | ShadowRoot = root;
-	if ((host as Document | ShadowRoot).querySelector(`#${STYLE_ID}`)) return;
+	// duck-typed, not `instanceof Document`: under a test DOM (happy-dom) or an iframe the
+	// document belongs to another realm, so instanceof is false and `ownerDocument` is null.
+	const isDoc = typeof (root as Document).createElement === 'function';
+	const doc = isDoc ? (root as Document) : (root as ShadowRoot).ownerDocument;
+	if (root.querySelector(`#${STYLE_ID}`)) return;
 	const style = doc.createElement('style');
 	style.id = STYLE_ID;
 	style.textContent = PAD_FONT_FACE_CSS + KEYBOARD_FONT_FACE_CSS;
-	const parent = root instanceof Document ? root.head : root;
+	const parent = isDoc ? (root as Document).head : root;
 	parent.appendChild(style);
 }
 
