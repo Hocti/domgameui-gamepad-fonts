@@ -61,6 +61,35 @@ def filled_disc(cx: float, cy: float, r: float) -> str:
     return _poly(disc(cx, cy, r))
 
 
+def ellipse(cx: float, cy: float, rx: float, ry: float, n: int = 36) -> list[tuple[float, float]]:
+    return [(cx + rx * math.cos(t), cy + ry * math.sin(t))
+            for t in (2 * math.pi * i / n for i in range(n))]
+
+
+def filled_ellipse(cx: float, cy: float, rx: float, ry: float) -> str:
+    return _poly(ellipse(cx, cy, rx, ry))
+
+
+def _toward(p, q, r: float):
+    """A point `r` along p->q, never past the midpoint."""
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    length = math.hypot(dx, dy)
+    t = min(r, length / 2.0) / length
+    return (p[0] + dx * t, p[1] + dy * t)
+
+
+def rounded_poly(points, r: float) -> str:
+    """Polygon with every corner (convex or concave) rounded by radius `r`."""
+    n = len(points)
+    parts: list[str] = []
+    for i, p in enumerate(points):
+        a = _toward(p, points[i - 1], r)
+        b = _toward(p, points[(i + 1) % n], r)
+        parts.append(f"{'M' if i == 0 else 'L'}{_fmt(a[0])} {_fmt(a[1])}")
+        parts.append(f"Q{_fmt(p[0])} {_fmt(p[1])} {_fmt(b[0])} {_fmt(b[1])}")
+    return " ".join(parts) + " Z"
+
+
 # ---------------------------------------------------------------- text
 
 def text(label: str, box=None, w: float | None = None) -> str:
@@ -178,6 +207,106 @@ def icon_home() -> str:  # a little house (used for every "home" button)
 
 def icon_ps() -> str:  # "PS" wordmark
     return text("PS", box=(16, 34, 84, 66), w=6.0)
+
+
+# ---------------------------------------------------------------- common sheet
+#
+# Controller-agnostic direction art: a rounded grey cross (d-pad) and an oblique
+# stick-in-its-range (analog). Both live in a 100x100 icon box; `dx` shifts that
+# box right when a double-tap chevron strip is prepended on the left.
+
+# a plus/cross outline, clockwise from the top-left of the upper arm
+_CROSS = [
+    (32, 8), (68, 8), (68, 32), (92, 32), (92, 68), (68, 68),
+    (68, 92), (32, 92), (32, 68), (8, 68), (8, 32), (32, 32),
+]
+
+_DPAD_TRI = {
+    "up": [(50, 14), (63, 32), (37, 32)],
+    "down": [(50, 86), (37, 68), (63, 68)],
+    "left": [(14, 50), (32, 63), (32, 37)],
+    "right": [(86, 50), (68, 37), (68, 63)],
+}
+
+# a diagonal lights up both of the arms it lies between
+DIR_ARMS = {
+    "up": ("up",), "down": ("down",), "left": ("left",), "right": ("right",),
+    "upleft": ("up", "left"), "upright": ("up", "right"),
+    "downleft": ("down", "left"), "downright": ("down", "right"),
+}
+
+
+def dpad_cross(dx: float = 0.0) -> str:
+    return rounded_poly([(x + dx, y) for x, y in _CROSS], 7)
+
+
+def dpad_triangles(directions, dx: float = 0.0) -> str:
+    return " ".join(
+        _poly([(x + dx, y) for x, y in _DPAD_TRI[d]]) for d in directions
+    )
+
+
+_STICK_RANGE = (50.0, 62.0, 42.0, 26.0)   # cx, cy, rx, ry — the flattened "seen at an angle" base
+_STICK_TOP = (24.0, 15.0)                 # rx, ry of the stick head
+_STICK_REST = (50.0, 50.0)
+_STICK_TRAVEL = (20.0, 12.0)              # how far the head slides at full tilt
+
+
+def _stick_center(direction: str | None, dx: float, pressed: bool):
+    cx, cy = _STICK_REST
+    if direction:
+        ux, uy = _ARROW[direction]
+        ln = math.hypot(ux, uy)
+        cx += ux / ln * _STICK_TRAVEL[0]
+        cy += uy / ln * _STICK_TRAVEL[1]
+    if pressed:
+        cy += 6
+    return cx + dx, cy
+
+
+def stick_range(dx: float = 0.0) -> str:
+    cx, cy, rx, ry = _STICK_RANGE
+    return filled_ellipse(cx + dx, cy, rx, ry)
+
+
+def stick_top(direction: str | None = None, dx: float = 0.0, pressed: bool = False) -> str:
+    cx, cy = _stick_center(direction, dx, pressed)
+    rx, ry = _STICK_TOP
+    return filled_ellipse(cx, cy, rx, ry * (0.85 if pressed else 1.0))
+
+
+def stick_label(label: str, direction: str | None = None, dx: float = 0.0,
+                pressed: bool = False) -> str:
+    """The L / R on the stick head, so left and right sticks are tellable apart."""
+    cx, cy = _stick_center(direction, dx, pressed)
+    return text(label, box=(cx - 10, cy - 10, cx + 10, cy + 10), w=2.4)
+
+
+def press_arrow(dx: float = 0.0) -> str:
+    """Arrow pointing down at the stick head — L3 / R3."""
+    return _poly([(50 + dx, 33), (40 + dx, 13), (60 + dx, 13)])
+
+
+def chevron(cx: float, cy: float, size: float, direction: str, w: float = 6.0) -> str:
+    t = math.radians({"right": 0, "down": 90, "left": 180, "up": 270}[direction])
+    cos_t, sin_t = math.cos(t), math.sin(t)
+    raw = [(-size * 0.5, -size), (size * 0.5, 0.0), (-size * 0.5, size)]
+    return stroke([(cx + x * cos_t - y * sin_t, cy + x * sin_t + y * cos_t) for x, y in raw], w)
+
+
+CHEVRON_STRIP = 40.0
+
+
+def double_chevron(direction: str, x0: float) -> str:
+    """The `>>` double-tap marker, inside a CHEVRON_STRIP-wide column at x0."""
+    cx, size, gap = x0 + CHEVRON_STRIP / 2, 13.0, 17.0
+    if direction in ("left", "right"):
+        sign = 1 if direction == "right" else -1
+        spots = [(cx - sign * gap / 2, 50.0), (cx + sign * gap / 2, 50.0)]
+    else:
+        sign = 1 if direction == "down" else -1
+        spots = [(cx, 50 - sign * gap), (cx, 50 + sign * gap)]
+    return " ".join(chevron(x, y, size, direction) for x, y in spots)
 
 
 # ---------------------------------------------------------------- dispatch

@@ -51,6 +51,10 @@ header label {
 	font-size: 11px;
 	color: #6e7681;
 }
+/* double-tap glyphs are 1.4em wide, so their cells need the extra room */
+.cell.wide {
+	width: 118px;
+}
 
 /* keyboard sheet — rows of variable-width caps rendered in the keyboard font */
 .kb {

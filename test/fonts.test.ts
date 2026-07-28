@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { SLOTS, GLYPH_CHAR, FONT_FAMILIES, PAD_FONT_FACE_CSS, glyphChar, fontFamily } from '../src/index';
+import {
+	SLOTS,
+	GLYPH_CHAR,
+	FONT_FAMILIES,
+	PAD_FONT_FACE_CSS,
+	glyphChar,
+	fontFamily,
+	COMMON_SLOTS,
+	commonGlyphChar,
+	directionGlyphChar,
+	numpadDirection,
+	stickPressGlyphChar,
+	MOUSE_SLOTS,
+	mouseGlyphChar,
+	MOUSE_FONT_FAMILY,
+} from '../src/index';
 
 describe('gamepad_fonts', () => {
 	it('exposes every slot as a single Private-Use character', () => {
@@ -21,5 +36,51 @@ describe('gamepad_fonts', () => {
 	it('embeds four self-contained woff2 @font-face rules', () => {
 		expect(PAD_FONT_FACE_CSS.match(/@font-face/g)).toHaveLength(4);
 		expect(PAD_FONT_FACE_CSS).toContain('data:font/woff2;base64,');
+	});
+});
+
+describe('common direction sheet', () => {
+	it('covers 3 sources x (neutral + 8 directions + 4 double-taps), plus L3/R3', () => {
+		expect(COMMON_SLOTS).toHaveLength(3 * (1 + 8 + 4) + 2);
+		const chars = COMMON_SLOTS.map(commonGlyphChar);
+		expect(new Set(chars).size).toBe(COMMON_SLOTS.length);
+		for (const ch of chars) expect(ch).toHaveLength(1);
+	});
+
+	it('maps numpad notation onto the direction glyphs', () => {
+		expect(numpadDirection(5)).toBeNull();
+		expect(numpadDirection(8)).toBe('up');
+		expect(numpadDirection(1)).toBe('downleft');
+		expect(directionGlyphChar('dpad', numpadDirection(5))).toBe(commonGlyphChar('dpad'));
+		expect(directionGlyphChar('rstick', 'upleft')).toBe(commonGlyphChar('rstick_upleft'));
+	});
+
+	it('only has a double-tap variant for the four cardinals', () => {
+		expect(directionGlyphChar('lstick', 'left', true)).toBe(commonGlyphChar('lstick_left2'));
+		//a diagonal has no `2` glyph, so it falls back to the plain one
+		expect(directionGlyphChar('lstick', 'upright', true)).toBe(commonGlyphChar('lstick_upright'));
+	});
+
+	it('has a press glyph per stick', () => {
+		expect(stickPressGlyphChar('lstick')).toBe(commonGlyphChar('lstick_press'));
+		expect(stickPressGlyphChar('rstick')).toBe(commonGlyphChar('rstick_press'));
+	});
+});
+
+describe('mouse sheet', () => {
+	it('covers left/right/middle click, the two side buttons, and the four wheel directions', () => {
+		expect(MOUSE_SLOTS.sort()).toEqual(
+			['left', 'right', 'middle', 'prev', 'next', 'wheelUp', 'wheelDown', 'wheelLeft', 'wheelRight'].sort()
+		);
+		const chars = MOUSE_SLOTS.map(mouseGlyphChar);
+		expect(new Set(chars).size).toBe(MOUSE_SLOTS.length);
+		for (const ch of chars) {
+			expect(ch).toHaveLength(1);
+			expect(ch.codePointAt(0)!).toBeGreaterThanOrEqual(0xe000);
+		}
+	});
+
+	it('has its own font family', () => {
+		expect(MOUSE_FONT_FAMILY).toBe('PadMouse');
 	});
 });

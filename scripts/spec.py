@@ -200,3 +200,79 @@ def keyboard_glyphs():
     for i, (code, label, w) in enumerate(KEYBOARD_KEYS):
         out.append((code, label, w, KB_CP_START + i, _ARROW_CODE.get(code)))
     return out
+
+
+# ======================================================================
+# Common font — a 6th family, also outside the neutral pad model.
+#
+# Direction art that is the *same* on every controller: the d-pad and the two
+# analog sticks, each in a neutral state, 8 directions, and the 4 cardinal
+# double-taps (a dash / dash-cancel), plus L3 / R3. Nothing here is vendor
+# specific, so there is one sheet rather than one per system.
+#
+# Codepoints are assigned sequentially from COMMON_CP_START in the order
+# `common_glyphs()` yields — keep that order stable.
+# ======================================================================
+
+COMMON_FAMILY = "PadCommon"
+COMMON_CP_START = 0xE200
+# Lighter than the vendor chips on purpose: these glyphs carry internal detail (which arm is
+# lit, where the stick head sits) that has to survive at hint-bar size on a dark background.
+COMMON_BODY = "#4E535A"    # d-pad cross / stick travel range
+COMMON_IDLE = "#868D97"    # the un-pressed direction triangles
+COMMON_HI = WHITE          # pressed direction + double-tap chevrons
+COMMON_LABEL = "#26272B"   # the L / R sitting on the stick head
+
+DIR8 = ["up", "upright", "right", "downright", "down", "downleft", "left", "upleft"]
+DIR4 = ["up", "down", "left", "right"]
+
+# (slot prefix, art kind, stick label)
+COMMON_SOURCES = [("dpad", "dpad", None), ("lstick", "stick", "L"), ("rstick", "stick", "R")]
+
+# a double-tap glyph is one icon box plus one chevron strip
+_WIDE = (100.0 + 40.0) / 100.0
+
+
+def common_glyphs():
+    """-> list of (name, kind, label, direction|None, double, width, codepoint).
+
+    `kind` is "dpad", "stick" or "press"; `direction` is None for the neutral
+    (centred) glyph; `double` marks the double-tap variant.
+    """
+    rows: list[tuple[str, str, str | None, str | None, bool, float]] = []
+    for prefix, kind, label in COMMON_SOURCES:
+        rows.append((prefix, kind, label, None, False, 1.0))
+        for d in DIR8:
+            rows.append((f"{prefix}_{d}", kind, label, d, False, 1.0))
+        for d in DIR4:
+            rows.append((f"{prefix}_{d}2", kind, label, d, True, _WIDE))
+    rows.append(("lstick_press", "press", "L", None, False, 1.0))
+    rows.append(("rstick_press", "press", "R", None, False, 1.0))
+    return [(*row, COMMON_CP_START + i) for i, row in enumerate(rows)]
+
+
+# ======================================================================
+# Mouse font — an 8th family, also outside the neutral pad model.
+#
+# Five click buttons (left / right / middle, plus the two side thumb buttons —
+# "prev"/back is the front one, "next"/forward the one nearer the palm) drawn
+# as a mouse silhouette with one region lit, and four wheel-scroll glyphs
+# (vertical up/down, horizontal tilt left/right). Slot names match
+# `MOUSE_BUTTON_NAME` in controlwrap's MouseMaster.ts.
+#
+# Codepoints are assigned sequentially from MOUSE_CP_START in MOUSE_SLOTS
+# order — keep that order stable so baked codepoints don't shift.
+# ======================================================================
+
+MOUSE_FAMILY = "PadMouse"
+MOUSE_CP_START = 0xE300
+
+MOUSE_SLOTS = [
+    "left", "right", "middle", "prev", "next",
+    "wheelUp", "wheelDown", "wheelLeft", "wheelRight",
+]
+
+
+def mouse_glyphs():
+    """-> list of (slot, codepoint) in stable order."""
+    return [(slot, MOUSE_CP_START + i) for i, slot in enumerate(MOUSE_SLOTS)]

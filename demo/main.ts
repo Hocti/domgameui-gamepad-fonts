@@ -5,6 +5,12 @@ import {
 	glyphChar,
 	KEYBOARD_FONT_FAMILY,
 	kbGlyphChar,
+	COMMON_FONT_FAMILY,
+	COMMON_SLOTS,
+	commonGlyphChar,
+	MOUSE_FONT_FAMILY,
+	MOUSE_SLOTS,
+	mouseGlyphChar,
 	type FontId,
 } from '../src/index';
 
@@ -50,7 +56,25 @@ const kbRows = KB_ROWS.map((row) => {
 
 const kbSheet = `<section class="sheet"><h2>keyboard · ${KEYBOARD_FONT_FAMILY} · variable-width caps</h2><div class="kb">${kbRows}</div></section>`;
 
-app.innerHTML = kbSheet + padSheets;
+const commonCells = COMMON_SLOTS.map(
+	(slot) =>
+		`<div class="cell wide">
+			<span class="pad-glyph" style="font-family:'${COMMON_FONT_FAMILY}'">${commonGlyphChar(slot)}</span>
+			<small>${slot}</small>
+		</div>`
+).join('');
+const commonSheet = `<section class="sheet"><h2>common · ${COMMON_FONT_FAMILY} · d-pad &amp; analog directions</h2><div class="grid">${commonCells}</div></section>`;
+
+const mouseCells = MOUSE_SLOTS.map(
+	(slot) =>
+		`<div class="cell">
+			<span class="pad-glyph" style="font-family:'${MOUSE_FONT_FAMILY}'">${mouseGlyphChar(slot)}</span>
+			<small>${slot}</small>
+		</div>`
+).join('');
+const mouseSheet = `<section class="sheet"><h2>mouse · ${MOUSE_FONT_FAMILY} · buttons &amp; wheel</h2><div class="grid">${mouseCells}</div></section>`;
+
+app.innerHTML = commonSheet + mouseSheet + kbSheet + padSheets;
 
 function applySize() {
 	document.documentElement.style.setProperty('--glyph-size', `${sizeInput.value}px`);

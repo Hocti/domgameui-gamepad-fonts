@@ -57,18 +57,21 @@ def _empty_charstring():
     return T2CharStringPen(UPM, None).getCharString()
 
 
-def _read_layers(svg_path: str):
-    """-> (bg_d, bg_fill, fg_d, fg_fill)."""
+def _read_layers(svg_path: str) -> list[tuple[str, str]]:
+    """-> [(path_d, fill), ...] for every data-layer path, in paint order."""
     root = ET.parse(svg_path).getroot()
-    layers = {}
-    for p in root.iter(f"{SVG_NS}path"):
-        layers[p.get("data-layer")] = (p.get("d"), p.get("fill"))
-    return layers["bg"], layers["fg"]
+    return [
+        (p.get("d"), p.get("fill"))
+        for p in root.iter(f"{SVG_NS}path")
+        if p.get("data-layer") is not None
+    ]
 
 
-def build_font(font: dict) -> str:
+def build_colr_font(family: str, out_name: str, entries) -> str:
+    """entries: [(glyph_name, svg_path, codepoint, advance_in_em), ...]."""
     glyph_order = [".notdef"]
     char_strings = {".notdef": _empty_charstring()}
+    metrics: dict[str, tuple[int, int]] = {".notdef": (UPM, 0)}
     cmap: dict[int, str] = {}
     colr: dict[str, list[tuple[str, int]]] = {}
     palette: list[tuple[float, float, float, float]] = []
@@ -80,93 +83,95 @@ def build_font(font: dict) -> str:
             palette.append(_hex_to_rgba(hex_color))
         return color_index[hex_color]
 
-    for slot in spec.SLOTS:
-        svg_path = os.path.join(SVG_DIR, font["id"], f"{slot}.svg")
-        (bg_d, bg_fill), (fg_d, fg_fill) = _read_layers(svg_path)
+    for name, svg_path, cp, advance in entries:
+        # a variable advance is what lets a wide key cap or a double-tap chevron
+        # strip take more room than a plain square chip
+        adv = round(advance * UPM)
+        glyph_order.append(name)
+        char_strings[name] = _empty_charstring()
+        metrics[name] = (adv, 0)
 
-        base = slot
-        bg_name = f"{slot}.bg"
-        fg_name = f"{slot}.fg"
-        glyph_order += [base, bg_name, fg_name]
-        char_strings[base] = _empty_charstring()
-        char_strings[bg_name] = _outline_charstring(bg_d)
-        char_strings[fg_name] = _outline_charstring(fg_d)
-        cmap[SLOT_CP[slot]] = base
-        colr[base] = [(bg_name, pal(bg_fill)), (fg_name, pal(fg_fill))]
+        stack = []
+        for i, (path_d, fill) in enumerate(_read_layers(svg_path)):
+            layer_name = f"{name}.l{i}"
+            glyph_order.append(layer_name)
+            char_strings[layer_name] = _outline_charstring(path_d)
+            metrics[layer_name] = (adv, 0)
+            stack.append((layer_name, pal(fill)))
 
-    metrics = {name: (UPM, 0) for name in glyph_order}
+        cmap[cp] = name
+        colr[name] = stack
 
     fb = FontBuilder(UPM, isTTF=False)
     fb.setupGlyphOrder(glyph_order)
     fb.setupCharacterMap(cmap)
-    fb.setupCFF(font["family"], {"FullName": font["family"]}, char_strings, {})
+    fb.setupCFF(family, {"FullName": family}, char_strings, {})
     fb.setupHorizontalMetrics(metrics)
     fb.setupHorizontalHeader(ascent=UPM, descent=0)
-    fb.setupNameTable({"familyName": font["family"], "styleName": "Regular"})
+    fb.setupNameTable({"familyName": family, "styleName": "Regular"})
     fb.setupOS2(sTypoAscender=UPM, sTypoDescender=0, usWinAscent=UPM, usWinDescent=0)
     fb.setupPost()
     fb.setupCOLR(colr)
     fb.setupCPAL([palette])
 
     os.makedirs(DIST, exist_ok=True)
-    out = os.path.join(DIST, f"{font['id']}.woff2")
+    out = os.path.join(DIST, f"{out_name}.woff2")
     fb.font.flavor = "woff2"
     fb.save(out)
     return out
 
 
+def build_font(font: dict) -> str:
+    return build_colr_font(
+        font["family"],
+        font["id"],
+        [
+            (slot, os.path.join(SVG_DIR, font["id"], f"{slot}.svg"), SLOT_CP[slot], 1.0)
+            for slot in spec.SLOTS
+        ],
+    )
+
+
 def build_keyboard_font() -> tuple[str, dict[str, str]]:
-    """Build the keyboard font (variable advance widths). -> (woff2_path, {code: char})."""
-    glyph_order = [".notdef"]
-    char_strings = {".notdef": _empty_charstring()}
-    cmap: dict[int, str] = {}
-    colr: dict[str, list[tuple[str, int]]] = {}
-    palette: list[tuple[float, float, float, float]] = []
-    color_index: dict[str, int] = {}
-    metrics: dict[str, tuple[int, int]] = {".notdef": (UPM, 0)}
-    code_to_char: dict[str, str] = {}
+    """-> (woff2_path, {KeyboardEvent.code: char})."""
+    glyphs = spec.keyboard_glyphs()
+    out = build_colr_font(
+        spec.KB_FAMILY,
+        "keyboard",
+        [
+            (code, os.path.join(SVG_DIR, "keyboard", f"{code}.svg"), cp, w)
+            for code, _label, w, cp, _arrow in glyphs
+        ],
+    )
+    return out, {code: chr(cp) for code, _label, _w, cp, _arrow in glyphs}
 
-    def pal(hex_color: str) -> int:
-        if hex_color not in color_index:
-            color_index[hex_color] = len(palette)
-            palette.append(_hex_to_rgba(hex_color))
-        return color_index[hex_color]
 
-    for code, _label, w, cp, _arrow in spec.keyboard_glyphs():
-        (bg_d, bg_fill), (fg_d, fg_fill) = _read_layers(
-            os.path.join(SVG_DIR, "keyboard", f"{code}.svg")
-        )
-        bg_name, fg_name = f"{code}.bg", f"{code}.fg"
-        glyph_order += [code, bg_name, fg_name]
-        char_strings[code] = _empty_charstring()
-        char_strings[bg_name] = _outline_charstring(bg_d)
-        char_strings[fg_name] = _outline_charstring(fg_d)
-        # variable advance width — this is what makes keys different lengths
-        adv = round(w * UPM)
-        metrics[code] = (adv, 0)
-        metrics[bg_name] = (adv, 0)
-        metrics[fg_name] = (adv, 0)
-        cmap[cp] = code
-        colr[code] = [(bg_name, pal(bg_fill)), (fg_name, pal(fg_fill))]
-        code_to_char[code] = chr(cp)
+def build_common_font() -> tuple[str, dict[str, str]]:
+    """-> (woff2_path, {common slot name: char})."""
+    glyphs = spec.common_glyphs()
+    out = build_colr_font(
+        spec.COMMON_FAMILY,
+        "common",
+        [
+            (name, os.path.join(SVG_DIR, "common", f"{name}.svg"), cp, w)
+            for name, _kind, _label, _dir, _double, w, cp in glyphs
+        ],
+    )
+    return out, {name: chr(cp) for name, *_rest, cp in glyphs}
 
-    fb = FontBuilder(UPM, isTTF=False)
-    fb.setupGlyphOrder(glyph_order)
-    fb.setupCharacterMap(cmap)
-    fb.setupCFF(spec.KB_FAMILY, {"FullName": spec.KB_FAMILY}, char_strings, {})
-    fb.setupHorizontalMetrics(metrics)
-    fb.setupHorizontalHeader(ascent=UPM, descent=0)
-    fb.setupNameTable({"familyName": spec.KB_FAMILY, "styleName": "Regular"})
-    fb.setupOS2(sTypoAscender=UPM, sTypoDescender=0, usWinAscent=UPM, usWinDescent=0)
-    fb.setupPost()
-    fb.setupCOLR(colr)
-    fb.setupCPAL([palette])
 
-    os.makedirs(DIST, exist_ok=True)
-    out = os.path.join(DIST, "keyboard.woff2")
-    fb.font.flavor = "woff2"
-    fb.save(out)
-    return out, code_to_char
+def build_mouse_font() -> tuple[str, dict[str, str]]:
+    """-> (woff2_path, {mouse slot: char})."""
+    glyphs = spec.mouse_glyphs()
+    out = build_colr_font(
+        spec.MOUSE_FAMILY,
+        "mouse",
+        [
+            (slot, os.path.join(SVG_DIR, "mouse", f"{slot}.svg"), cp, 1.0)
+            for slot, cp in glyphs
+        ],
+    )
+    return out, {slot: chr(cp) for slot, cp in glyphs}
 
 
 def _face_css(family: str, path: str) -> str:
@@ -181,8 +186,10 @@ def _face_css(family: str, path: str) -> str:
 def write_generated_ts(
     built: list[tuple[str, str, str]],
     kb: tuple[str, str, dict[str, str]],
+    common: tuple[str, str, dict[str, str]],
+    mouse: tuple[str, str, dict[str, str]],
 ) -> None:
-    """built: list of (id, family, woff2_path). kb: (family, woff2_path, {code: char})."""
+    """built: list of (id, family, woff2_path). kb/common/mouse: (family, woff2_path, {name: char})."""
     families = {}
     css = "".join(_face_css(family, path) for _fid, family, path in built)
     for fid, family, _path in built:
@@ -190,6 +197,10 @@ def write_generated_ts(
 
     kb_family, kb_path, kb_map = kb
     kb_css = _face_css(kb_family, kb_path)
+    common_family, common_path, common_map = common
+    common_css = _face_css(common_family, common_path)
+    mouse_family, mouse_path, mouse_map = mouse
+    mouse_css = _face_css(mouse_family, mouse_path)
 
     ts = (
         "// AUTO-GENERATED by scripts/build_fonts.py — do not edit.\n"
@@ -205,7 +216,19 @@ def write_generated_ts(
         "/** KeyboardEvent.code -> the Private-Use character that renders that key cap. */\n"
         "export const KB_GLYPH: Record<string, string> = "
         + json.dumps(kb_map, indent=2)
-        + ";\n"
+        + ";\n\n"
+        f"export const COMMON_FONT_FAMILY = {json.dumps(common_family)};\n\n"
+        "export const COMMON_FONT_FACE_CSS = " + json.dumps(common_css) + ";\n\n"
+        "/** Controller-agnostic direction slot -> its Private-Use character. */\n"
+        "export const COMMON_GLYPH = "
+        + json.dumps(common_map, indent=2)
+        + " as const;\n\n"
+        f"export const MOUSE_FONT_FAMILY = {json.dumps(mouse_family)};\n\n"
+        "export const MOUSE_FONT_FACE_CSS = " + json.dumps(mouse_css) + ";\n\n"
+        "/** Mouse button/wheel slot -> its Private-Use character. */\n"
+        "export const MOUSE_GLYPH = "
+        + json.dumps(mouse_map, indent=2)
+        + " as const;\n"
     )
     os.makedirs(SRC, exist_ok=True)
     with open(os.path.join(SRC, "fonts.generated.ts"), "w") as fh:
@@ -222,8 +245,19 @@ def main() -> None:
     kb_out, kb_map = build_keyboard_font()
     print(f"  {'keyboard':14s} -> {os.path.relpath(kb_out, ROOT)}  "
           f"({os.path.getsize(kb_out):,} bytes, {len(kb_map)} keys)")
-    write_generated_ts(built, (spec.KB_FAMILY, kb_out, kb_map))
-    print(f"wrote src/fonts.generated.ts ({len(built)} pad families + keyboard)")
+    common_out, common_map = build_common_font()
+    print(f"  {'common':14s} -> {os.path.relpath(common_out, ROOT)}  "
+          f"({os.path.getsize(common_out):,} bytes, {len(common_map)} glyphs)")
+    mouse_out, mouse_map = build_mouse_font()
+    print(f"  {'mouse':14s} -> {os.path.relpath(mouse_out, ROOT)}  "
+          f"({os.path.getsize(mouse_out):,} bytes, {len(mouse_map)} glyphs)")
+    write_generated_ts(
+        built,
+        (spec.KB_FAMILY, kb_out, kb_map),
+        (spec.COMMON_FAMILY, common_out, common_map),
+        (spec.MOUSE_FAMILY, mouse_out, mouse_map),
+    )
+    print(f"wrote src/fonts.generated.ts ({len(built)} pad families + keyboard + common + mouse)")
 
 
 if __name__ == "__main__":
