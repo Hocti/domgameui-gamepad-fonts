@@ -8,6 +8,8 @@ import {
 	fontFamily,
 	COMMON_SLOTS,
 	commonGlyphChar,
+	DIRECTION_COMBOS,
+	isDirectionCombo,
 	directionGlyphChar,
 	numpadDirection,
 	stickPressGlyphChar,
@@ -40,11 +42,32 @@ describe('gamepad_fonts', () => {
 });
 
 describe('common direction sheet', () => {
-	it('covers 3 sources x (neutral + 8 directions + 4 double-taps), plus L3/R3', () => {
-		expect(COMMON_SLOTS).toHaveLength(3 * (1 + 8 + 4) + 2);
+	it('covers 3 sources x (neutral + 8 directions + 4 double-taps + 3 axes), plus L3/R3', () => {
+		expect(COMMON_SLOTS).toHaveLength(3 * (1 + 8 + 4 + 3) + 2);
 		const chars = COMMON_SLOTS.map(commonGlyphChar);
 		expect(new Set(chars).size).toBe(COMMON_SLOTS.length);
 		for (const ch of chars) expect(ch).toHaveLength(1);
+	});
+
+	it('has a combined glyph per source per axis — one token, not two arrows', () => {
+		for (const source of ['dpad', 'lstick', 'rstick'] as const) {
+			for (const combo of DIRECTION_COMBOS) {
+				expect(directionGlyphChar(source, combo)).toBe(commonGlyphChar(`${source}_${combo}`));
+			}
+		}
+		expect(isDirectionCombo('lr')).toBe(true);
+		expect(isDirectionCombo('up')).toBe(false);
+	});
+
+	it('keeps the codepoints the existing glyphs already had', () => {
+		// They are assigned by position, so a slot inserted rather than appended would repoint
+		// every character baked into fonts.generated.ts — and every glyph already on screen.
+		const cp = (slot: Parameters<typeof commonGlyphChar>[0]) => commonGlyphChar(slot).codePointAt(0);
+		expect(cp('dpad')).toBe(0xe200);
+		expect(cp('lstick_press')).toBe(0xe227);
+		expect(cp('rstick_press')).toBe(0xe228);
+		expect(cp('dpad_lr')).toBe(0xe229); // the first of the appended nine
+		expect(cp('rstick_all')).toBe(0xe231); // the last
 	});
 
 	it('maps numpad notation onto the direction glyphs', () => {

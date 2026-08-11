@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <path data-layer="l0" fill="#4E535A" d="M32 15 Q32 8 39 8 L61 8 Q68 8 68 15 L68 25 Q68 32 75 32 L85 32 Q92 32 92 39 L92 61 Q92 68 85 68 L75 68 Q68 68 68 75 L68 85 Q68 92 61 92 L39 92 Q32 92 32 85 L32 75 Q32 68 25 68 L15 68 Q8 68 8 61 L8 39 Q8 32 15 32 L25 32 Q32 32 32 25 Z"/>
+  <path data-layer="l1" fill="#868D97" d="M50 14 L63 32 L37 32 Z M50 86 L37 68 L63 68 Z M14 50 L32 63 L32 37 Z M86 50 L68 37 L68 63 Z"/>
+  <path data-layer="l2" fill="#F2F2F2" d="M14 50 L32 63 L32 37 Z M86 50 L68 37 L68 63 Z"/>
+</svg>

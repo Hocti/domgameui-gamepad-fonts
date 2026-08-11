@@ -229,6 +229,13 @@ DIR4 = ["up", "down", "left", "right"]
 # (slot prefix, art kind, stick label)
 COMMON_SOURCES = [("dpad", "dpad", None), ("lstick", "stick", "L"), ("rstick", "stick", "R")]
 
+# Combined directions — "this input moves along these axes", which is a different
+# statement from "press this direction". A volume row wants `dpad_lr` ("left/right
+# adjusts"), not two separate arrow glyphs; a menu wants `lstick_all` ("this moves the
+# cursor"). Both read as one token in a hint, which is the whole point.
+DIR_COMBO_ARMS = {"lr": ("left", "right"), "ud": ("up", "down"), "all": tuple(DIR4)}
+DIR_COMBO = list(DIR_COMBO_ARMS)
+
 # a double-tap glyph is one icon box plus one chevron strip
 _WIDE = (100.0 + 40.0) / 100.0
 
@@ -237,7 +244,8 @@ def common_glyphs():
     """-> list of (name, kind, label, direction|None, double, width, codepoint).
 
     `kind` is "dpad", "stick" or "press"; `direction` is None for the neutral
-    (centred) glyph; `double` marks the double-tap variant.
+    (centred) glyph, one of DIR8, or one of DIR_COMBO; `double` marks the
+    double-tap variant.
     """
     rows: list[tuple[str, str, str | None, str | None, bool, float]] = []
     for prefix, kind, label in COMMON_SOURCES:
@@ -248,6 +256,12 @@ def common_glyphs():
             rows.append((f"{prefix}_{d}2", kind, label, d, True, _WIDE))
     rows.append(("lstick_press", "press", "L", None, False, 1.0))
     rows.append(("rstick_press", "press", "R", None, False, 1.0))
+    # Appended last, on purpose: codepoints are handed out by position below, so a row
+    # inserted anywhere above would shift every glyph after it and silently repoint every
+    # character already baked into fonts.generated.ts.
+    for prefix, kind, label in COMMON_SOURCES:
+        for combo in DIR_COMBO:
+            rows.append((f"{prefix}_{combo}", kind, label, combo, False, 1.0))
     return [(*row, COMMON_CP_START + i) for i, row in enumerate(rows)]
 
 

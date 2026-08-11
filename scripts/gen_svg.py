@@ -73,8 +73,12 @@ def _common_layers(kind: str, label, direction, double: bool):
         artlib.double_chevron(direction, 0.0 if left_strip else 100.0) if double else ""
     )
 
+    # `lr` / `ud` / `all` light several arms at once and leave the input itself at rest
+    combo = spec.DIR_COMBO_ARMS.get(direction) if direction else None
+
     if kind == "dpad":
-        active = artlib.dpad_triangles(artlib.DIR_ARMS[direction], dx) if direction else ""
+        arms = combo or (artlib.DIR_ARMS[direction] if direction else None)
+        active = artlib.dpad_triangles(arms, dx) if arms else ""
         return vw, [
             (spec.COMMON_BODY, artlib.dpad_cross(dx)),
             (spec.COMMON_IDLE, artlib.dpad_triangles(spec.DIR4, dx)),
@@ -82,13 +86,19 @@ def _common_layers(kind: str, label, direction, double: bool):
         ]
 
     pressed = kind == "press"
-    head = artlib.stick_top(direction, dx, pressed)
+    # A combined glyph keeps the head centred and puts arrows around it. Simply overlaying
+    # the direction art on the ordinary stick drawing is enough to read at hint-bar size,
+    # which is all these have to do.
+    tilt = None if combo else direction
+    head = artlib.stick_top(tilt, dx, pressed)
     if pressed:
         head += " " + artlib.press_arrow(dx)
+    if combo:
+        head += " " + artlib.combo_chevrons(combo, dx)
     return vw, [
         (spec.COMMON_BODY, artlib.stick_range(dx)),
         (spec.COMMON_HI, " ".join(p for p in (head, chevrons) if p)),
-        (spec.COMMON_LABEL, artlib.stick_label(label, direction, dx, pressed)),
+        (spec.COMMON_LABEL, artlib.stick_label(label, tilt, dx, pressed)),
     ]
 
 

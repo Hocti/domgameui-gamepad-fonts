@@ -62,6 +62,19 @@ export type Direction8 =
 	| 'left'
 	| 'upleft';
 
+/**
+ * A set of directions treated as one glyph: "moves left/right", "moves on both axes".
+ * A different statement from a single direction — a volume row is adjusted with `lr`, it is
+ * not "press left" — and it has to read as one token in a hint, not two arrows side by side.
+ */
+export type DirectionCombo = 'lr' | 'ud' | 'all';
+
+export const DIRECTION_COMBOS: DirectionCombo[] = ['lr', 'ud', 'all'];
+
+export function isDirectionCombo(word: string): word is DirectionCombo {
+	return (DIRECTION_COMBOS as string[]).includes(word);
+}
+
 /** Numpad notation (1-9, as `DirectionWrap.numpad` uses) -> direction, 5 being centred. */
 const NUMPAD_DIRECTION: Record<number, Direction8 | null> = {
 	1: 'downleft',
@@ -82,11 +95,12 @@ export function numpadDirection(numpad: number): Direction8 | null {
 /**
  * The common-sheet character for a direction, e.g. `directionGlyphChar('lstick', 'up')`.
  * `double` draws the double-tap `>>` marker and only exists for the four cardinals,
- * so a diagonal silently falls back to its plain glyph.
+ * so a diagonal — or a {@link DirectionCombo}, which is never a single press — silently
+ * falls back to its plain glyph.
  */
 export function directionGlyphChar(
 	source: DirectionSource,
-	direction: Direction8 | null,
+	direction: Direction8 | DirectionCombo | null,
 	double = false
 ): string {
 	if (!direction) return COMMON_GLYPH[source];

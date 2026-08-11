@@ -294,6 +294,23 @@ def chevron(cx: float, cy: float, size: float, direction: str, w: float = 6.0) -
     return stroke([(cx + x * cos_t - y * sin_t, cy + x * sin_t + y * cos_t) for x, y in raw], w)
 
 
+# Where a combined-direction arrow sits: far enough out to clear the stick head, which
+# stays at rest in these glyphs (the head says "a stick", the arrows say "on these axes").
+_COMBO_SPOT = {
+    "left": (14.0, 50.0),
+    "right": (86.0, 50.0),
+    "up": (50.0, 14.0),
+    "down": (50.0, 88.0),
+}
+
+
+def combo_chevrons(directions, dx: float = 0.0) -> str:
+    """Arrows around a stick head — the `lr` / `ud` / `all` combined-direction glyphs."""
+    return " ".join(
+        chevron(_COMBO_SPOT[d][0] + dx, _COMBO_SPOT[d][1], 13.0, d) for d in directions
+    )
+
+
 CHEVRON_STRIP = 40.0
 
 

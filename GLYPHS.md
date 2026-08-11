@@ -34,10 +34,10 @@ touch share l4 r4 l5 r5
 
 ## Common directions — `PadCommon`
 
-41 slots (`commonGlyphChar(slot)`) — the d-pad and both analog sticks, each
-neutral / 8-way / cardinal double-tap, plus the two stick presses. Prefer
-`directionGlyphChar(source, direction, double)` / `stickPressGlyphChar(source)`
-over indexing the raw names.
+50 slots (`commonGlyphChar(slot)`) — the d-pad and both analog sticks, each
+neutral / 8-way / cardinal double-tap / combined-axis, plus the two stick
+presses. Prefer `directionGlyphChar(source, direction, double)` /
+`stickPressGlyphChar(source)` over indexing the raw names.
 
 ```
 dpad
@@ -50,7 +50,19 @@ rstick
 rstick_up rstick_upright rstick_right rstick_downright rstick_down rstick_downleft rstick_left rstick_upleft
 rstick_up2 rstick_down2 rstick_left2 rstick_right2
 lstick_press rstick_press
+dpad_lr dpad_ud dpad_all
+lstick_lr lstick_ud lstick_all
+rstick_lr rstick_ud rstick_all
 ```
+
+The `_lr` / `_ud` / `_all` trio says "this input moves along these axes" — what a
+hint means by "left/right adjusts the volume" or "this moves the cursor". It is a
+different statement from a single direction, and it has to read as **one** token
+rather than two arrows side by side. On the d-pad several arms light at once; on a
+stick the head stays at rest and arrows sit around it.
+
+They are last in the list because codepoints are assigned by position: a new slot
+inserted anywhere above would shift every glyph after it.
 
 ## Keyboard — `KeyboardKeys`
 
