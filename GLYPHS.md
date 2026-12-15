@@ -20,15 +20,14 @@ for the same codepoints. `fontFamily(id)` gives the CSS family name.
 | `playstation` | `PadPlayStation` |
 | `switch`      | `PadSwitch` |
 
-27 slots (`glyphChar(slot)`):
+19 slots (`glyphChar(slot)`). There are no direction slots: the d-pad and the sticks are on the
+common sheet below, and the four d-pad buttons are `DpadButton` (`isDpadButton(name)`).
 
 ```
 a b x y
 lb rb lt rt
 back start ls rs
-up down left right
 guide
-upleft upright downleft downright
 touch share l4 r4 l5 r5
 ```
 

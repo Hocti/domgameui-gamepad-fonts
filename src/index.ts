@@ -1,7 +1,7 @@
-import glyphmap from '../glyphmap.json';
 import {
 	FONT_FAMILIES,
 	PAD_FONT_FACE_CSS,
+	PAD_GLYPH,
 	UNITS_PER_EM,
 	KEYBOARD_FONT_FAMILY,
 	KEYBOARD_FONT_FACE_CSS,
@@ -61,6 +61,16 @@ export type Direction8 =
 	| 'downleft'
 	| 'left'
 	| 'upleft';
+
+/**
+ * The four d-pad buttons of a standard gamepad. They have no vendor art: a direction looks the
+ * same on every controller, so they are drawn from the common sheet (`directionGlyphChar('dpad', …)`).
+ */
+export type DpadButton = Extract<Direction8, 'up' | 'down' | 'left' | 'right'>;
+
+export function isDpadButton(name: string): name is DpadButton {
+	return name === 'up' || name === 'down' || name === 'left' || name === 'right';
+}
 
 /**
  * A set of directions treated as one glyph: "moves left/right", "moves on both axes".
@@ -128,15 +138,13 @@ export function mouseGlyphChar(slot: MouseSlot): string {
 }
 
 /** Neutral controller-button slot names (shared across every font). */
-export type PadSlot = keyof typeof glyphmap.slots;
+export type PadSlot = keyof typeof PAD_GLYPH;
 
 /** Slot names in a stable, display-friendly order. */
-export const SLOTS = Object.keys(glyphmap.slots) as PadSlot[];
+export const SLOTS = Object.keys(PAD_GLYPH) as PadSlot[];
 
 /** slot -> the single Private-Use character that every font maps that slot to. */
-export const GLYPH_CHAR = Object.fromEntries(
-	Object.entries(glyphmap.slots).map(([slot, cp]) => [slot, String.fromCodePoint(parseInt(cp, 16))])
-) as Record<PadSlot, string>;
+export const GLYPH_CHAR: Record<PadSlot, string> = PAD_GLYPH;
 
 /** The character (same in all four fonts) for a slot. */
 export function glyphChar(slot: PadSlot): string {

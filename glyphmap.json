@@ -1,6 +1,6 @@
 {
 	"unitsPerEm": 1000,
-	"description": "Neutral controller-button slots mapped to a shared Private-Use codepoint. Every font fills the SAME codepoint with its own artwork, so switching system == switching font-family.",
+	"description": "Neutral controller-button slots mapped to a shared Private-Use codepoint. Every font fills the SAME codepoint with its own artwork, so switching system == switching font-family. Directions are not here: the d-pad and sticks live on the common sheet.",
 	"slots": {
 		"a": "E000",
 		"b": "E001",
@@ -14,15 +14,7 @@
 		"start": "E009",
 		"ls": "E00A",
 		"rs": "E00B",
-		"up": "E00C",
-		"down": "E00D",
-		"left": "E00E",
-		"right": "E00F",
 		"guide": "E010",
-		"upleft": "E011",
-		"upright": "E012",
-		"downleft": "E013",
-		"downright": "E014",
 		"touch": "E015",
 		"share": "E01A",
 		"l4": "E016",

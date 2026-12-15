@@ -1,4 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <path data-layer="bg" fill="#42454B" d="M24 6 H76 Q94 6 94 24 V76 Q94 94 76 94 H24 Q6 94 6 76 V24 Q6 6 24 6 Z"/>
-  <path data-layer="fg" fill="#F2F2F2" d="M24 50 L66.9 30 L66.9 70 Z"/>
-</svg>

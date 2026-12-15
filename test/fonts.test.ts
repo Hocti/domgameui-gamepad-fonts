@@ -16,17 +16,26 @@ import {
 	MOUSE_SLOTS,
 	mouseGlyphChar,
 	MOUSE_FONT_FAMILY,
+	isDpadButton,
 } from '../src/index';
 
 describe('gamepad_fonts', () => {
 	it('exposes every slot as a single Private-Use character', () => {
-		expect(SLOTS.length).toBeGreaterThanOrEqual(26);
+		expect(SLOTS).toHaveLength(19);
 		for (const slot of SLOTS) {
 			const ch = glyphChar(slot);
 			expect(ch).toHaveLength(1);
 			expect(ch.codePointAt(0)!).toBeGreaterThanOrEqual(0xe000);
 			expect(GLYPH_CHAR[slot]).toBe(ch);
 		}
+	});
+
+	it('has no direction slots: the d-pad and sticks live on the common sheet', () => {
+		for (const name of ['up', 'down', 'left', 'right', 'upleft', 'upright', 'downleft', 'downright']) {
+			expect(SLOTS as string[]).not.toContain(name);
+		}
+		expect(isDpadButton('up')).toBe(true);
+		expect(isDpadButton('a')).toBe(false);
 	});
 
 	it('has the four expected font families', () => {

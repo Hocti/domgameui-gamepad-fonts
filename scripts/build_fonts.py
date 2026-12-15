@@ -34,6 +34,7 @@ with open(os.path.join(ROOT, "glyphmap.json")) as fh:
     GLYPHMAP = json.load(fh)
 UPM = GLYPHMAP["unitsPerEm"]
 SLOT_CP = {slot: int(cp, 16) for slot, cp in GLYPHMAP["slots"].items()}
+assert set(SLOT_CP) == set(spec.SLOTS), "glyphmap.json and spec.SLOTS list different slots"
 
 # SVG (0..100, y down)  ->  font em (0..UPM, y up)
 SCALE = UPM / 100.0
@@ -210,6 +211,10 @@ def write_generated_ts(
         + json.dumps(families, indent=2)
         + " as const;\n\n"
         "export type FontId = keyof typeof FONT_FAMILIES;\n\n"
+        "/** Neutral pad slot -> the Private-Use character every vendor font draws it at. */\n"
+        "export const PAD_GLYPH = "
+        + json.dumps({slot: chr(cp) for slot, cp in SLOT_CP.items()}, indent=2)
+        + " as const;\n\n"
         "export const PAD_FONT_FACE_CSS = " + json.dumps(css) + ";\n\n"
         f"export const KEYBOARD_FONT_FAMILY = {json.dumps(kb_family)};\n\n"
         "export const KEYBOARD_FONT_FACE_CSS = " + json.dumps(kb_css) + ";\n\n"

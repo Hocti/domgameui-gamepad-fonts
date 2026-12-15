@@ -1,30 +1,36 @@
 """Design data: which art + colours each font uses for each slot.
 
 Art and accent colour are shared between the two Xbox fonts; only the *style*
-(how accent maps onto background vs. foreground) differs:
+(how accent maps onto face vs. glyph) differs:
 
-  * xbox-360 : coloured background, white glyph   (B = red chip, white "B")
-  * xbox-one : grey background, coloured glyph     (B = grey chip, red "B")  <- default
+  * xbox-360 : coloured face, white glyph   (B = red button, white "B")
+  * xbox-one : dark face, coloured glyph    (B = dark button, red "B")  <- default
+
+Directions are not a pad slot: the d-pad and the sticks live on the common sheet.
 """
 
-WHITE = "#F2F2F2"
+# one palette for every family: a dark face, a light bevel, a mid-grey wall under it
+FACE = "#2B303B"
+FACE_DEEP = "#1D2028"
+RIM = "#D5D9E0"
+WALL = "#7B8393"
+WHITE = "#F4F5F7"
+INK = "#262A33"
+IDLE = "#656D7D"
+MARK = "#A7AEBB"
+CAP = "#F2F4F7"
+CAP_DISH = "#CDD1D9"
 
-# Xbox accent palette
 XB_GREEN = "#7CB828"
 XB_RED = "#E04A3F"
 XB_BLUE = "#4E93D6"
 XB_YELLOW = "#F0C020"
-CHIP_360 = "#42454B"   # non-face chip on the 360 sheet
-CHIP_ONE = "#3A3D42"   # every chip on the One sheet
+CHIP_360 = "#4A4E57"
 
-# PlayStation accent palette (classic symbol colours)
 PS_BLUE = "#5B9BD5"
 PS_RED = "#E0685E"
 PS_MAGENTA = "#C77BD6"
 PS_GREEN = "#57B96F"
-CHIP_PS = "#26272B"
-
-CHIP_SW = "#33353A"
 
 FACES = {"a", "b", "x", "y"}
 
@@ -33,31 +39,22 @@ SLOTS = [
     "a", "b", "x", "y",
     "lb", "rb", "lt", "rt",
     "back", "start", "ls", "rs",
-    "up", "down", "left", "right",
     "guide",
-    "upleft", "upright", "downleft", "downright",
     "touch", "share", "l4", "r4", "l5", "r5",
 ]
 
-_DIR = {
-    "up": ("arrow", "up"), "down": ("arrow", "down"),
-    "left": ("arrow", "left"), "right": ("arrow", "right"),
-    "upleft": ("arrow", "upleft"), "upright": ("arrow", "upright"),
-    "downleft": ("arrow", "downleft"), "downright": ("arrow", "downright"),
-}
 _COMMON = {
     "ls": ("stick", "L"), "rs": ("stick", "R"),
     "touch": ("icon", "touch"), "share": ("icon", "share"),
     "l4": ("text", "L4"), "r4": ("text", "R4"),
     "l5": ("text", "L5"), "r5": ("text", "R5"),
-    **_DIR,
 }
 
 XBOX_ART = {
     "a": ("text", "A"), "b": ("text", "B"), "x": ("text", "X"), "y": ("text", "Y"),
-    "lb": ("text", "LB"), "rb": ("text", "RB"), "lt": ("text", "LT"), "rt": ("text", "RT"),
+    "lb": ("bumper", "LB"), "rb": ("bumper", "RB"), "lt": ("trigger", "LT"), "rt": ("trigger", "RT"),
     "back": ("icon", "view"), "start": ("icon", "menu"),
-    "guide": ("icon", "home"),
+    "guide": ("icon", "xbox"),
     **_COMMON,
 }
 XBOX_ACCENT = {"a": XB_GREEN, "b": XB_RED, "x": XB_BLUE, "y": XB_YELLOW}
@@ -65,7 +62,7 @@ XBOX_ACCENT = {"a": XB_GREEN, "b": XB_RED, "x": XB_BLUE, "y": XB_YELLOW}
 PS_ART = {
     "a": ("sym", "cross"), "b": ("sym", "circle"),
     "x": ("sym", "square"), "y": ("sym", "triangle"),
-    "lb": ("text", "L1"), "rb": ("text", "R1"), "lt": ("text", "L2"), "rt": ("text", "R2"),
+    "lb": ("bumper", "L1"), "rb": ("bumper", "R1"), "lt": ("trigger", "L2"), "rt": ("trigger", "R2"),
     "back": ("icon", "view"), "start": ("icon", "menu"),
     "guide": ("icon", "ps"),
     **_COMMON,
@@ -75,7 +72,7 @@ PS_ACCENT = {"a": PS_BLUE, "b": PS_RED, "x": PS_MAGENTA, "y": PS_GREEN}
 SWITCH_ART = {
     # Nintendo swaps the physical face layout: standard index 0 (bottom) is "B".
     "a": ("text", "B"), "b": ("text", "A"), "x": ("text", "Y"), "y": ("text", "X"),
-    "lb": ("text", "L"), "rb": ("text", "R"), "lt": ("text", "ZL"), "rt": ("text", "ZR"),
+    "lb": ("bumper", "L"), "rb": ("bumper", "R"), "lt": ("trigger", "ZL"), "rt": ("trigger", "ZR"),
     "back": ("icon", "minus"), "start": ("icon", "plus"),
     "guide": ("icon", "home"),
     **_COMMON,
@@ -88,15 +85,15 @@ def _style_360(accent: str, is_face: bool):
 
 
 def _style_one(accent: str, is_face: bool):
-    return (CHIP_ONE, accent)
+    return (FACE, accent)
 
 
 def _style_ps(accent: str, is_face: bool):
-    return (CHIP_PS, accent)
+    return (FACE, accent)
 
 
 def _style_sw(accent: str, is_face: bool):
-    return (CHIP_SW, WHITE)
+    return (FACE, WHITE)
 
 
 FONTS = [
@@ -122,12 +119,11 @@ def resolve(font: dict, slot: str):
 # ======================================================================
 # Keyboard font — a separate 5th family, NOT part of the neutral pad model.
 #
-# One glyph per physical key, keyed by KeyboardEvent.code. Aesthetics are a
-# non-goal (「能看得明就好」); the one hard requirement is *variable key widths*
-# (Enter / Space / Shift / Backspace visibly longer), which we get from a
-# per-key advance width `w` (in cell units, 1 = a standard key).
+# One glyph per physical key, keyed by KeyboardEvent.code. Key widths vary
+# (Enter / Space / Shift / Backspace visibly longer) through a per-key advance
+# width `w` (in cell units, 1 = a standard key).
 #
-# Each entry: (code, label, width). `label` is drawn with the stroke font, except
+# Each entry: (code, label, width). `label` is set in the label font, except
 # the four Arrow* codes which render as arrow art. Codepoints are assigned
 # sequentially from KB_CP_START in list order — keep the order stable so the
 # baked codepoints don't shift under existing consumers.
@@ -135,8 +131,6 @@ def resolve(font: dict, slot: str):
 
 KB_FAMILY = "KeyboardKeys"
 KB_CP_START = 0xE100
-KB_CHIP = "#2C2E33"   # grey key cap
-KB_LABEL = WHITE
 
 # (code, label, width-in-cells). label "" + an Arrow* code => arrow art.
 KEYBOARD_KEYS: list[tuple[str, str, float]] = [
@@ -216,13 +210,6 @@ def keyboard_glyphs():
 
 COMMON_FAMILY = "PadCommon"
 COMMON_CP_START = 0xE200
-# Lighter than the vendor chips on purpose: these glyphs carry internal detail (which arm is
-# lit, where the stick head sits) that has to survive at hint-bar size on a dark background.
-COMMON_BODY = "#4E535A"    # d-pad cross / stick travel range
-COMMON_IDLE = "#868D97"    # the un-pressed direction triangles
-COMMON_HI = WHITE          # pressed direction + double-tap chevrons
-COMMON_LABEL = "#26272B"   # the L / R sitting on the stick head
-
 DIR8 = ["up", "upright", "right", "downright", "down", "downleft", "left", "upleft"]
 DIR4 = ["up", "down", "left", "right"]
 
