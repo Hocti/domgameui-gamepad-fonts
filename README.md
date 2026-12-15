@@ -2,7 +2,7 @@
 
 Colour webfonts of controller button glyphs (Xbox / PlayStation / Switch), built
 from dead-simple SVGs. Solves the "hardcoded `left Stick` / `🔼`" problem in
-[`gamepad_standardizer`](https://github.com/Hocti/gamepad_standardizer): a button is just a **character**
+[`gamepad_standardizer`](https://github.com/Hocti/domgameui-gamepad-standardizer): a button is just a **character**
 in the right font.
 
 See [`GLYPHS.md`](GLYPHS.md) for the full list of key/button names across every
