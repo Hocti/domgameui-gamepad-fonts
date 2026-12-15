@@ -42,10 +42,12 @@ def main() -> None:
             _write(font["id"], slot, 100.0, glyph_art.pad_layers(face, glyph, kind, arg))
             count += 1
 
-    for code, label, width, _cp, arrow in spec.keyboard_glyphs():
-        _write("keyboard", code, width * 100.0, glyph_art.keyboard_layers(label, width, arrow))
+    for code, label, shape, caption, art, _cp in spec.keyboard_glyphs():
+        _write("keyboard", code, *glyph_art.keyboard_layers(label, shape, caption, art))
+    for code, label, icon, caption, _cp in spec.keyboard_mac_glyphs():
+        _write("keyboard", f"{code}.mac", *glyph_art.keyboard_mac_layers(label, icon, caption))
 
-    for name, kind, label, direction, double, _w, _cp in spec.common_glyphs():
+    for name, kind, label, direction, double, _cp in spec.common_glyphs():
         combo = spec.DIR_COMBO_ARMS.get(direction) if direction else None
         vw, layers = glyph_art.common_layers(kind, label, direction, double, combo)
         _write("common", name, vw, layers)
@@ -54,7 +56,7 @@ def main() -> None:
         _write("mouse", slot, 100.0, glyph_art.mouse_layers(slot))
 
     print(
-        f"wrote {count} pad + {len(spec.KEYBOARD_KEYS)} keyboard + {len(spec.common_glyphs())} common "
+        f"wrote {count} pad + {len(spec.KEYBOARD_KEYS) + len(spec.KEYBOARD_MAC_KEYS)} keyboard + {len(spec.common_glyphs())} common "
         f"+ {len(spec.MOUSE_SLOTS)} mouse svg files under {SVG_DIR}"
     )
 

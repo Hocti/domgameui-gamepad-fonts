@@ -65,8 +65,16 @@ inserted anywhere above would shift every glyph after it.
 
 ## Keyboard — `KeyboardKeys`
 
-104 keys (`kbGlyphChar(code)`), addressed by `KeyboardEvent.code`. Variable
-advance width per key (Space/Enter/Shift/Backspace are wider glyphs).
+104 keys (`kbGlyphChar(code)`), addressed by `KeyboardEvent.code`. Caps are sized to be read
+inline, not to real keyboard proportions, so the advance width varies:
+
+- named keys (Space, Enter, Shift, Ctrl…) are as wide as their label plus padding;
+- `NumpadAdd` / `NumpadEnter` are twice as tall as they are wide, inside the same line height;
+- the right-hand Shift / Ctrl / Alt / Win say `Right`, and the keypad keys say `num`.
+
+On an Apple machine `kbGlyphChar` returns six other caps (`KB_MAC_GLYPH`) for Control / Alt / Meta:
+⌃ control, ⌥ option, ⌘ command. Pass its second argument to choose; their SVGs are
+`svg/keyboard/<code>.mac.svg`.
 
 ```
 Escape F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrintScreen ScrollLock Pause

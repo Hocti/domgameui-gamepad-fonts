@@ -119,81 +119,100 @@ def resolve(font: dict, slot: str):
 # ======================================================================
 # Keyboard font — a separate 5th family, NOT part of the neutral pad model.
 #
-# One glyph per physical key, keyed by KeyboardEvent.code. Key widths vary
-# (Enter / Space / Shift / Backspace visibly longer) through a per-key advance
-# width `w` (in cell units, 1 = a standard key).
+# One glyph per physical key, keyed by KeyboardEvent.code. Caps are sized to be read inline,
+# not to real keyboard proportions:
 #
-# Each entry: (code, label, width). `label` is set in the label font, except
-# the four Arrow* codes which render as arrow art. Codepoints are assigned
-# sequentially from KB_CP_START in list order — keep the order stable so the
-# baked codepoints don't shift under existing consumers.
+#   KEY   the square cap
+#   WIDE  as wide as its label needs, and always visibly wider than KEY
+#   TALL  twice as tall as it is wide, within the same line height
+#
+# Each entry: (code, label, shape), or (code, label, shape, caption) for a small line above the
+# label that tells the key from its twin ("Right" Shift, "num" 7). The Arrow* codes and
+# NumpadEnter are drawn as art. Codepoints are assigned sequentially from KB_CP_START in list
+# order, then KEYBOARD_MAC_KEYS — keep the order stable so the baked codepoints don't shift.
 # ======================================================================
 
 KB_FAMILY = "KeyboardKeys"
 KB_CP_START = 0xE100
 
-# (code, label, width-in-cells). label "" + an Arrow* code => arrow art.
-KEYBOARD_KEYS: list[tuple[str, str, float]] = [
+KEY, WIDE, TALL = "key", "wide", "tall"
+RIGHT, NUM = "Right", "num"
+
+KEYBOARD_KEYS: list[tuple[str, ...]] = [
     # function row
-    ("Escape", "Esc", 1.0),
-    ("F1", "F1", 1.0), ("F2", "F2", 1.0), ("F3", "F3", 1.0), ("F4", "F4", 1.0),
-    ("F5", "F5", 1.0), ("F6", "F6", 1.0), ("F7", "F7", 1.0), ("F8", "F8", 1.0),
-    ("F9", "F9", 1.0), ("F10", "F10", 1.0), ("F11", "F11", 1.0), ("F12", "F12", 1.0),
-    ("PrintScreen", "PrtSc", 1.0), ("ScrollLock", "Scrl", 1.0), ("Pause", "Pause", 1.0),
+    ("Escape", "Esc", KEY),
+    ("F1", "F1", KEY), ("F2", "F2", KEY), ("F3", "F3", KEY), ("F4", "F4", KEY),
+    ("F5", "F5", KEY), ("F6", "F6", KEY), ("F7", "F7", KEY), ("F8", "F8", KEY),
+    ("F9", "F9", KEY), ("F10", "F10", KEY), ("F11", "F11", KEY), ("F12", "F12", KEY),
+    ("PrintScreen", "PrtSc", KEY), ("ScrollLock", "Scrl", KEY), ("Pause", "Pause", KEY),
     # number row
-    ("Backquote", "`", 1.0),
-    ("Digit1", "1", 1.0), ("Digit2", "2", 1.0), ("Digit3", "3", 1.0), ("Digit4", "4", 1.0),
-    ("Digit5", "5", 1.0), ("Digit6", "6", 1.0), ("Digit7", "7", 1.0), ("Digit8", "8", 1.0),
-    ("Digit9", "9", 1.0), ("Digit0", "0", 1.0),
-    ("Minus", "-", 1.0), ("Equal", "=", 1.0), ("Backspace", "Back", 2.0),
+    ("Backquote", "`", KEY),
+    ("Digit1", "1", KEY), ("Digit2", "2", KEY), ("Digit3", "3", KEY), ("Digit4", "4", KEY),
+    ("Digit5", "5", KEY), ("Digit6", "6", KEY), ("Digit7", "7", KEY), ("Digit8", "8", KEY),
+    ("Digit9", "9", KEY), ("Digit0", "0", KEY),
+    ("Minus", "-", KEY), ("Equal", "=", KEY), ("Backspace", "Back", WIDE),
     # tab row
-    ("Tab", "Tab", 1.5),
-    ("KeyQ", "Q", 1.0), ("KeyW", "W", 1.0), ("KeyE", "E", 1.0), ("KeyR", "R", 1.0),
-    ("KeyT", "T", 1.0), ("KeyY", "Y", 1.0), ("KeyU", "U", 1.0), ("KeyI", "I", 1.0),
-    ("KeyO", "O", 1.0), ("KeyP", "P", 1.0),
-    ("BracketLeft", "[", 1.0), ("BracketRight", "]", 1.0), ("Backslash", "\\", 1.5),
+    ("Tab", "Tab", WIDE),
+    ("KeyQ", "Q", KEY), ("KeyW", "W", KEY), ("KeyE", "E", KEY), ("KeyR", "R", KEY),
+    ("KeyT", "T", KEY), ("KeyY", "Y", KEY), ("KeyU", "U", KEY), ("KeyI", "I", KEY),
+    ("KeyO", "O", KEY), ("KeyP", "P", KEY),
+    ("BracketLeft", "[", KEY), ("BracketRight", "]", KEY), ("Backslash", "\\", KEY),
     # caps row
-    ("CapsLock", "Caps", 1.75),
-    ("KeyA", "A", 1.0), ("KeyS", "S", 1.0), ("KeyD", "D", 1.0), ("KeyF", "F", 1.0),
-    ("KeyG", "G", 1.0), ("KeyH", "H", 1.0), ("KeyJ", "J", 1.0), ("KeyK", "K", 1.0),
-    ("KeyL", "L", 1.0),
-    ("Semicolon", ";", 1.0), ("Quote", "'", 1.0), ("Enter", "Enter", 2.25),
+    ("CapsLock", "Caps", WIDE),
+    ("KeyA", "A", KEY), ("KeyS", "S", KEY), ("KeyD", "D", KEY), ("KeyF", "F", KEY),
+    ("KeyG", "G", KEY), ("KeyH", "H", KEY), ("KeyJ", "J", KEY), ("KeyK", "K", KEY),
+    ("KeyL", "L", KEY),
+    ("Semicolon", ";", KEY), ("Quote", "'", KEY), ("Enter", "Enter", WIDE),
     # shift row
-    ("ShiftLeft", "Shift", 2.25),
-    ("KeyZ", "Z", 1.0), ("KeyX", "X", 1.0), ("KeyC", "C", 1.0), ("KeyV", "V", 1.0),
-    ("KeyB", "B", 1.0), ("KeyN", "N", 1.0), ("KeyM", "M", 1.0),
-    ("Comma", ",", 1.0), ("Period", ".", 1.0), ("Slash", "/", 1.0),
-    ("ShiftRight", "Shift", 2.75),
+    ("ShiftLeft", "Shift", WIDE),
+    ("KeyZ", "Z", KEY), ("KeyX", "X", KEY), ("KeyC", "C", KEY), ("KeyV", "V", KEY),
+    ("KeyB", "B", KEY), ("KeyN", "N", KEY), ("KeyM", "M", KEY),
+    ("Comma", ",", KEY), ("Period", ".", KEY), ("Slash", "/", KEY),
+    ("ShiftRight", "Shift", WIDE, RIGHT),
     # bottom row
-    ("ControlLeft", "Ctrl", 1.25), ("MetaLeft", "Win", 1.25), ("AltLeft", "Alt", 1.25),
-    ("Space", "Space", 6.25),
-    ("AltRight", "Alt", 1.25), ("MetaRight", "Win", 1.25), ("ContextMenu", "Menu", 1.25),
-    ("ControlRight", "Ctrl", 1.25),
+    ("ControlLeft", "Ctrl", WIDE), ("MetaLeft", "Win", WIDE), ("AltLeft", "Alt", WIDE),
+    ("Space", "Space", WIDE),
+    ("AltRight", "Alt", WIDE, RIGHT), ("MetaRight", "Win", WIDE, RIGHT), ("ContextMenu", "Menu", WIDE),
+    ("ControlRight", "Ctrl", WIDE, RIGHT),
     # nav cluster
-    ("Insert", "Ins", 1.0), ("Delete", "Del", 1.0), ("Home", "Home", 1.0),
-    ("End", "End", 1.0), ("PageUp", "PgUp", 1.0), ("PageDown", "PgDn", 1.0),
-    # arrows (rendered as arrow art, not text)
-    ("ArrowUp", "", 1.0), ("ArrowLeft", "", 1.0), ("ArrowDown", "", 1.0), ("ArrowRight", "", 1.0),
+    ("Insert", "Ins", KEY), ("Delete", "Del", KEY), ("Home", "Home", KEY),
+    ("End", "End", KEY), ("PageUp", "PgUp", KEY), ("PageDown", "PgDn", KEY),
+    # arrows
+    ("ArrowUp", "", KEY), ("ArrowLeft", "", KEY), ("ArrowDown", "", KEY), ("ArrowRight", "", KEY),
     # numpad
-    ("NumLock", "Num", 1.0), ("NumpadDivide", "/", 1.0), ("NumpadMultiply", "*", 1.0),
-    ("NumpadSubtract", "-", 1.0),
-    ("Numpad7", "7", 1.0), ("Numpad8", "8", 1.0), ("Numpad9", "9", 1.0), ("NumpadAdd", "+", 1.0),
-    ("Numpad4", "4", 1.0), ("Numpad5", "5", 1.0), ("Numpad6", "6", 1.0),
-    ("Numpad1", "1", 1.0), ("Numpad2", "2", 1.0), ("Numpad3", "3", 1.0),
-    ("Numpad0", "0", 2.0), ("NumpadDecimal", ".", 1.0), ("NumpadEnter", "Ent", 1.0),
+    ("NumLock", "Num", KEY), ("NumpadDivide", "/", KEY, NUM), ("NumpadMultiply", "*", KEY, NUM),
+    ("NumpadSubtract", "-", KEY, NUM),
+    ("Numpad7", "7", KEY, NUM), ("Numpad8", "8", KEY, NUM), ("Numpad9", "9", KEY, NUM), ("NumpadAdd", "+", TALL, NUM),
+    ("Numpad4", "4", KEY, NUM), ("Numpad5", "5", KEY, NUM), ("Numpad6", "6", KEY, NUM),
+    ("Numpad1", "1", KEY, NUM), ("Numpad2", "2", KEY, NUM), ("Numpad3", "3", KEY, NUM),
+    ("Numpad0", "0", WIDE, NUM), ("NumpadDecimal", ".", KEY, NUM), ("NumpadEnter", "", TALL, NUM),
 ]
 
-_ARROW_CODE = {
+# The modifiers a Mac prints differently: (code, label, icon, caption).
+KEYBOARD_MAC_KEYS: list[tuple[str, str, str, str]] = [
+    ("ControlLeft", "control", "control", ""), ("ControlRight", "control", "control", RIGHT),
+    ("AltLeft", "option", "option", ""), ("AltRight", "option", "option", RIGHT),
+    ("MetaLeft", "command", "command", ""), ("MetaRight", "command", "command", RIGHT),
+]
+
+_KEY_ART = {
     "ArrowUp": "up", "ArrowDown": "down", "ArrowLeft": "left", "ArrowRight": "right",
+    "NumpadEnter": "return",
 }
 
 
 def keyboard_glyphs():
-    """-> list of (code, label, width, codepoint, arrow_dir|None) in stable order."""
-    out = []
-    for i, (code, label, w) in enumerate(KEYBOARD_KEYS):
-        out.append((code, label, w, KB_CP_START + i, _ARROW_CODE.get(code)))
-    return out
+    """-> list of (code, label, shape, caption, art|None, codepoint) in stable order."""
+    return [
+        (code, label, shape, caption[0] if caption else "", _KEY_ART.get(code), KB_CP_START + i)
+        for i, (code, label, shape, *caption) in enumerate(KEYBOARD_KEYS)
+    ]
+
+
+def keyboard_mac_glyphs():
+    """-> list of (code, label, icon, caption, codepoint), following on from keyboard_glyphs()."""
+    start = KB_CP_START + len(KEYBOARD_KEYS)
+    return [(*row, start + i) for i, row in enumerate(KEYBOARD_MAC_KEYS)]
 
 
 # ======================================================================
@@ -223,32 +242,29 @@ COMMON_SOURCES = [("dpad", "dpad", None), ("lstick", "stick", "L"), ("rstick", "
 DIR_COMBO_ARMS = {"lr": ("left", "right"), "ud": ("up", "down"), "all": tuple(DIR4)}
 DIR_COMBO = list(DIR_COMBO_ARMS)
 
-# a double-tap glyph is one icon box plus one chevron strip
-_WIDE = (100.0 + 40.0) / 100.0
-
 
 def common_glyphs():
-    """-> list of (name, kind, label, direction|None, double, width, codepoint).
+    """-> list of (name, kind, label, direction|None, double, codepoint).
 
     `kind` is "dpad", "stick" or "press"; `direction` is None for the neutral
     (centred) glyph, one of DIR8, or one of DIR_COMBO; `double` marks the
     double-tap variant.
     """
-    rows: list[tuple[str, str, str | None, str | None, bool, float]] = []
+    rows: list[tuple[str, str, str | None, str | None, bool]] = []
     for prefix, kind, label in COMMON_SOURCES:
-        rows.append((prefix, kind, label, None, False, 1.0))
+        rows.append((prefix, kind, label, None, False))
         for d in DIR8:
-            rows.append((f"{prefix}_{d}", kind, label, d, False, 1.0))
+            rows.append((f"{prefix}_{d}", kind, label, d, False))
         for d in DIR4:
-            rows.append((f"{prefix}_{d}2", kind, label, d, True, _WIDE))
-    rows.append(("lstick_press", "press", "L", None, False, 1.0))
-    rows.append(("rstick_press", "press", "R", None, False, 1.0))
+            rows.append((f"{prefix}_{d}2", kind, label, d, True))
+    rows.append(("lstick_press", "press", "L", None, False))
+    rows.append(("rstick_press", "press", "R", None, False))
     # Appended last, on purpose: codepoints are handed out by position below, so a row
     # inserted anywhere above would shift every glyph after it and silently repoint every
     # character already baked into fonts.generated.ts.
     for prefix, kind, label in COMMON_SOURCES:
         for combo in DIR_COMBO:
-            rows.append((f"{prefix}_{combo}", kind, label, combo, False, 1.0))
+            rows.append((f"{prefix}_{combo}", kind, label, combo, False))
     return [(*row, COMMON_CP_START + i) for i, row in enumerate(rows)]
 
 

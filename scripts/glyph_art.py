@@ -231,17 +231,83 @@ def common_layers(kind: str, label: str | None, direction: str | None, double: b
 
 # ---------------------------------------------------------------- keyboard
 
-def keyboard_layers(label: str, width: float, arrow: str | None) -> Layers:
-    vw = width * 100.0
-    layers = _slab(4, 4, vw - 8, 82, 14, 5, 10, spec.FACE)
-    cx, cy = vw / 2, 45.0
-    if arrow:
+_KEY_CY = 45.0        # the middle of a cap's face
+_CAPTION_CY = 26.0
+_LABEL_CY = 60.0      # the label's middle when a caption sits above it
+_WIDE_PAD = 22.0      # cap edge to label, on a wide key
+_WIDE_MIN = 130.0
+
+
+def _width(shape: Shape) -> float:
+    x0, _, x1, _ = shape.bounds()
+    return x1 - x0
+
+
+def _key_cap(vw: float) -> Layers:
+    return _slab(4, 4, vw - 8, 82, 14, 5, 10, spec.FACE)
+
+
+def _key_text(label: str, cx: float, cy: float, cap: float, max_w: float | None = None) -> Shape:
+    symbol = len(label) == 1 and not label.isalnum() and label not in ",.;'`"
+    return text(label, cx, cy, cap, max_w, "ink" if symbol else "cap")
+
+
+def _key_art(name: str, cx: float, cy: float) -> Shape:
+    if name in _ARM_ANGLE:
         tri = rpoly([(cx, cy - 15), (cx + 15, cy + 11), (cx - 15, cy + 11)], 3.0)
-        return layers + [(spec.WHITE, tri.rotated(_ARM_ANGLE[arrow], cx, cy))]
-    n = len(label)
-    cap = {1: 40.0, 2: 32.0, 3: 28.0}.get(n, 24.0)
-    ink = not label.isalnum() and n == 1 and label not in ",.;'`"
-    return layers + [(spec.WHITE, text(label, cx, cy, cap, vw - 26, "ink" if ink else "cap"))]
+        return tri.rotated(_ARM_ANGLE[name], cx, cy)
+
+    def line(*points) -> Shape:
+        return stroke([(cx + x, cy + y) for x, y in points], 5.0)
+
+    if name == "return":
+        return line((11, -14), (11, 4), (-10, 4)) + line((-3, -4), (-11, 4), (-3, 12))
+    if name == "control":
+        return line((-10, 5), (0, -6), (10, 5))
+    if name == "option":
+        return line((-14, -9), (-6, -9), (5, 9), (14, 9)) + line((4, -9), (14, -9))
+    if name == "command":
+        side, loop = 4.0, 4.5
+        c = side + loop
+        arc = [(c + loop * math.cos(math.radians(t)), c + loop * math.sin(math.radians(t)))
+               for t in range(-90, 181, 30)]
+        corner = stroke([(cx - c, cy + side), *((cx + x, cy + y) for x, y in arc), (cx + side, cy - c)], 4.0)
+        return union(*(corner.rotated(q, cx, cy) for q in (0, 90, 180, 270)))
+    raise KeyError(name)
+
+
+def keyboard_layers(label: str, shape: str, caption: str, art: str | None) -> tuple[float, Layers]:
+    """-> (viewBox width, layers)."""
+    cy = _LABEL_CY if caption else _KEY_CY
+    if shape == spec.WIDE:
+        cap = 26.0 if len(label) > 1 else 34.0
+        vw = max(_WIDE_MIN, _width(_key_text(label, 0, 0, cap)) + 2 * _WIDE_PAD)
+        max_w = None
+    else:
+        vw = 56.0 if shape == spec.TALL else 100.0
+        cap = 32.0 if caption else {1: 40.0, 2: 32.0, 3: 28.0}.get(len(label), 24.0)
+        max_w = vw - 26
+    cx = vw / 2
+    mark = _key_art(art, cx, cy) if art else _key_text(label, cx, cy, cap, max_w)
+    if caption:
+        caption_cap = 21.0 if caption == spec.NUM else 19.0
+        mark = mark + text(caption, cx, _CAPTION_CY, caption_cap, vw - 22,
+                           "ink" if caption == spec.NUM else "cap")
+    return vw, _key_cap(vw) + [(spec.WHITE, mark)]
+
+
+def keyboard_mac_layers(label: str, icon: str, caption: str) -> tuple[float, Layers]:
+    """-> (viewBox width, layers): the icon, after the caption if there is one, over the key's name."""
+    name = text(label, 0, 60.0, 22.0)
+    vw = max(_WIDE_MIN, _width(name) + 2 * _WIDE_PAD)
+    cx = vw / 2
+    top = _key_art(icon, 0, 26.0)
+    if caption:
+        words = text(caption, 0, 26.0, 19.0)
+        gap = 8.0
+        row = _width(words) + gap + _width(top)
+        top = words.moved((_width(words) - row) / 2, 0) + top.moved((row - _width(top)) / 2, 0)
+    return vw, _key_cap(vw) + [(spec.WHITE, name.moved(cx, 0) + top.moved(cx, 0))]
 
 
 # ---------------------------------------------------------------- mouse

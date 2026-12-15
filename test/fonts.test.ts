@@ -17,6 +17,9 @@ import {
 	mouseGlyphChar,
 	MOUSE_FONT_FAMILY,
 	isDpadButton,
+	KB_CODES,
+	KB_MAC_GLYPH,
+	kbGlyphChar,
 } from '../src/index';
 
 describe('gamepad_fonts', () => {
@@ -96,6 +99,24 @@ describe('common direction sheet', () => {
 	it('has a press glyph per stick', () => {
 		expect(stickPressGlyphChar('lstick')).toBe(commonGlyphChar('lstick_press'));
 		expect(stickPressGlyphChar('rstick')).toBe(commonGlyphChar('rstick_press'));
+	});
+});
+
+describe('keyboard sheet', () => {
+	it('draws control / option / command as their own caps on an Apple machine only', () => {
+		const modifiers = ['ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'];
+		expect(Object.keys(KB_MAC_GLYPH).sort()).toEqual([...modifiers].sort());
+		for (const code of KB_CODES) {
+			const same = kbGlyphChar(code, true) === kbGlyphChar(code, false);
+			expect(same, code).toBe(!modifiers.includes(code));
+		}
+	});
+
+	it('keeps the codepoints the existing keys already had', () => {
+		const cp = (code: string, apple: boolean) => kbGlyphChar(code, apple)!.codePointAt(0);
+		expect(cp('Escape', false)).toBe(0xe100);
+		expect(cp('NumpadEnter', false)).toBe(0xe167);
+		expect(cp('ControlLeft', true)).toBe(0xe168);
 	});
 });
 

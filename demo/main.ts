@@ -20,8 +20,7 @@ const app = document.getElementById('app')!;
 const sizeInput = document.getElementById('size') as HTMLInputElement;
 
 // Physical keyboard rows (KeyboardEvent.code). Rendering each row as one string in the
-// keyboard font makes the variable advance widths do the layout — Enter / Space / Shift /
-// Backspace visibly longer.
+// keyboard font makes the variable advance widths do the layout.
 const KB_ROWS: string[][] = [
 	['Escape', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'PrintScreen', 'ScrollLock', 'Pause'],
 	['Backquote', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'Backspace'],
@@ -47,12 +46,15 @@ const padSheets = (Object.keys(FONT_FAMILIES) as FontId[])
 	})
 	.join('');
 
-const kbRows = KB_ROWS.map((row) => {
+const MAC_ROW = ['ControlLeft', 'AltLeft', 'MetaLeft', 'Space', 'MetaRight', 'AltRight', 'ControlRight'];
+
+const kbRow = (row: string[], apple: boolean) => {
 	const glyphs = row
-		.map((code) => kbGlyphChar(code) ?? '')
+		.map((code) => kbGlyphChar(code, apple) ?? '')
 		.join(' '); // hair space between caps
 	return `<div class="kb-row"><span class="pad-glyph" style="font-family:'${KEYBOARD_FONT_FAMILY}'">${glyphs}</span></div>`;
-}).join('');
+};
+const kbRows = KB_ROWS.map((row) => kbRow(row, false)).join('') + kbRow(MAC_ROW, true);
 
 const kbSheet = `<section class="sheet"><h2>keyboard · ${KEYBOARD_FONT_FAMILY} · variable-width caps</h2><div class="kb">${kbRows}</div></section>`;
 

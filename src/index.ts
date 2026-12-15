@@ -6,6 +6,7 @@ import {
 	KEYBOARD_FONT_FAMILY,
 	KEYBOARD_FONT_FACE_CSS,
 	KB_GLYPH,
+	KB_MAC_GLYPH,
 	COMMON_FONT_FAMILY,
 	COMMON_FONT_FACE_CSS,
 	COMMON_GLYPH,
@@ -21,6 +22,7 @@ export {
 	UNITS_PER_EM,
 	KEYBOARD_FONT_FAMILY,
 	KB_GLYPH,
+	KB_MAC_GLYPH,
 	COMMON_FONT_FAMILY,
 	COMMON_GLYPH,
 	MOUSE_FONT_FAMILY,
@@ -31,9 +33,17 @@ export type { FontId };
 /** Every keyboard key the font covers, addressed by `KeyboardEvent.code`. */
 export const KB_CODES = Object.keys(KB_GLYPH);
 
-/** The Private-Use character rendering `code`'s key cap, or undefined if unmapped. */
-export function kbGlyphChar(code: string): string | undefined {
-	return KB_GLYPH[code];
+/** Whether this machine's keyboard has control / option / command keys (a Mac, or an iPad's keyboard). */
+export function isAppleKeyboard(): boolean {
+	return /^(Mac|iP)/.test(navigator.platform);
+}
+
+/**
+ * The Private-Use character rendering `code`'s key cap, or undefined if unmapped. On an Apple
+ * machine Ctrl / Alt / Win are drawn as control / option / command; pass `apple` to choose.
+ */
+export function kbGlyphChar(code: string, apple: boolean = isAppleKeyboard()): string | undefined {
+	return (apple ? KB_MAC_GLYPH[code] : undefined) ?? KB_GLYPH[code];
 }
 
 /**

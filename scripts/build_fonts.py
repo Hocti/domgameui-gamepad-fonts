@@ -58,10 +58,10 @@ def _empty_charstring():
     return T2CharStringPen(UPM, None).getCharString()
 
 
-def _read_layers(svg_path: str) -> list[tuple[str, str]]:
-    """-> [(path_d, fill), ...] for every data-layer path, in paint order."""
+def _read_svg(svg_path: str) -> tuple[float, list[tuple[str, str]]]:
+    """-> (viewBox width, [(path_d, fill), ...] for every data-layer path, in paint order)."""
     root = ET.parse(svg_path).getroot()
-    return [
+    return float(root.get("viewBox").split()[2]), [
         (p.get("d"), p.get("fill"))
         for p in root.iter(f"{SVG_NS}path")
         if p.get("data-layer") is not None
@@ -69,7 +69,7 @@ def _read_layers(svg_path: str) -> list[tuple[str, str]]:
 
 
 def build_colr_font(family: str, out_name: str, entries) -> str:
-    """entries: [(glyph_name, svg_path, codepoint, advance_in_em), ...]."""
+    """entries: [(glyph_name, svg_path, codepoint), ...]; the advance is the SVG's own width."""
     glyph_order = [".notdef"]
     char_strings = {".notdef": _empty_charstring()}
     metrics: dict[str, tuple[int, int]] = {".notdef": (UPM, 0)}
@@ -84,16 +84,15 @@ def build_colr_font(family: str, out_name: str, entries) -> str:
             palette.append(_hex_to_rgba(hex_color))
         return color_index[hex_color]
 
-    for name, svg_path, cp, advance in entries:
-        # a variable advance is what lets a wide key cap or a double-tap chevron
-        # strip take more room than a plain square chip
-        adv = round(advance * UPM)
+    for name, svg_path, cp in entries:
+        width, layers = _read_svg(svg_path)
+        adv = round(width * SCALE)
         glyph_order.append(name)
         char_strings[name] = _empty_charstring()
         metrics[name] = (adv, 0)
 
         stack = []
-        for i, (path_d, fill) in enumerate(_read_layers(svg_path)):
+        for i, (path_d, fill) in enumerate(layers):
             layer_name = f"{name}.l{i}"
             glyph_order.append(layer_name)
             char_strings[layer_name] = _outline_charstring(path_d)
@@ -127,24 +126,23 @@ def build_font(font: dict) -> str:
         font["family"],
         font["id"],
         [
-            (slot, os.path.join(SVG_DIR, font["id"], f"{slot}.svg"), SLOT_CP[slot], 1.0)
+            (slot, os.path.join(SVG_DIR, font["id"], f"{slot}.svg"), SLOT_CP[slot])
             for slot in spec.SLOTS
         ],
     )
 
 
-def build_keyboard_font() -> tuple[str, dict[str, str]]:
-    """-> (woff2_path, {KeyboardEvent.code: char})."""
-    glyphs = spec.keyboard_glyphs()
+def build_keyboard_font() -> tuple[str, dict[str, str], dict[str, str]]:
+    """-> (woff2_path, {KeyboardEvent.code: char}, the same for the caps a Mac prints differently)."""
+    keys = {code: cp for code, *_rest, cp in spec.keyboard_glyphs()}
+    mac = {code: cp for code, *_rest, cp in spec.keyboard_mac_glyphs()}
+    named = [*keys.items(), *((f"{code}.mac", cp) for code, cp in mac.items())]
     out = build_colr_font(
         spec.KB_FAMILY,
         "keyboard",
-        [
-            (code, os.path.join(SVG_DIR, "keyboard", f"{code}.svg"), cp, w)
-            for code, _label, w, cp, _arrow in glyphs
-        ],
+        [(name, os.path.join(SVG_DIR, "keyboard", f"{name}.svg"), cp) for name, cp in named],
     )
-    return out, {code: chr(cp) for code, _label, _w, cp, _arrow in glyphs}
+    return out, {c: chr(cp) for c, cp in keys.items()}, {c: chr(cp) for c, cp in mac.items()}
 
 
 def build_common_font() -> tuple[str, dict[str, str]]:
@@ -154,8 +152,8 @@ def build_common_font() -> tuple[str, dict[str, str]]:
         spec.COMMON_FAMILY,
         "common",
         [
-            (name, os.path.join(SVG_DIR, "common", f"{name}.svg"), cp, w)
-            for name, _kind, _label, _dir, _double, w, cp in glyphs
+            (name, os.path.join(SVG_DIR, "common", f"{name}.svg"), cp)
+            for name, *_rest, cp in glyphs
         ],
     )
     return out, {name: chr(cp) for name, *_rest, cp in glyphs}
@@ -168,7 +166,7 @@ def build_mouse_font() -> tuple[str, dict[str, str]]:
         spec.MOUSE_FAMILY,
         "mouse",
         [
-            (slot, os.path.join(SVG_DIR, "mouse", f"{slot}.svg"), cp, 1.0)
+            (slot, os.path.join(SVG_DIR, "mouse", f"{slot}.svg"), cp)
             for slot, cp in glyphs
         ],
     )
@@ -186,17 +184,17 @@ def _face_css(family: str, path: str) -> str:
 
 def write_generated_ts(
     built: list[tuple[str, str, str]],
-    kb: tuple[str, str, dict[str, str]],
+    kb: tuple[str, str, dict[str, str], dict[str, str]],
     common: tuple[str, str, dict[str, str]],
     mouse: tuple[str, str, dict[str, str]],
 ) -> None:
-    """built: list of (id, family, woff2_path). kb/common/mouse: (family, woff2_path, {name: char})."""
+    """built: list of (id, family, woff2_path). common/mouse: (family, woff2_path, {name: char}); kb adds the Mac map."""
     families = {}
     css = "".join(_face_css(family, path) for _fid, family, path in built)
     for fid, family, _path in built:
         families[fid] = family
 
-    kb_family, kb_path, kb_map = kb
+    kb_family, kb_path, kb_map, kb_mac_map = kb
     kb_css = _face_css(kb_family, kb_path)
     common_family, common_path, common_map = common
     common_css = _face_css(common_family, common_path)
@@ -221,6 +219,10 @@ def write_generated_ts(
         "/** KeyboardEvent.code -> the Private-Use character that renders that key cap. */\n"
         "export const KB_GLYPH: Record<string, string> = "
         + json.dumps(kb_map, indent=2)
+        + ";\n\n"
+        "/** The same, for the modifier caps a Mac prints differently. */\n"
+        "export const KB_MAC_GLYPH: Record<string, string> = "
+        + json.dumps(kb_mac_map, indent=2)
         + ";\n\n"
         f"export const COMMON_FONT_FAMILY = {json.dumps(common_family)};\n\n"
         "export const COMMON_FONT_FACE_CSS = " + json.dumps(common_css) + ";\n\n"
@@ -247,9 +249,9 @@ def main() -> None:
         size = os.path.getsize(out)
         print(f"  {font['id']:14s} -> {os.path.relpath(out, ROOT)}  ({size:,} bytes)")
         built.append((font["id"], font["family"], out))
-    kb_out, kb_map = build_keyboard_font()
+    kb_out, kb_map, kb_mac_map = build_keyboard_font()
     print(f"  {'keyboard':14s} -> {os.path.relpath(kb_out, ROOT)}  "
-          f"({os.path.getsize(kb_out):,} bytes, {len(kb_map)} keys)")
+          f"({os.path.getsize(kb_out):,} bytes, {len(kb_map)} keys + {len(kb_mac_map)} mac)")
     common_out, common_map = build_common_font()
     print(f"  {'common':14s} -> {os.path.relpath(common_out, ROOT)}  "
           f"({os.path.getsize(common_out):,} bytes, {len(common_map)} glyphs)")
@@ -258,7 +260,7 @@ def main() -> None:
           f"({os.path.getsize(mouse_out):,} bytes, {len(mouse_map)} glyphs)")
     write_generated_ts(
         built,
-        (spec.KB_FAMILY, kb_out, kb_map),
+        (spec.KB_FAMILY, kb_out, kb_map, kb_mac_map),
         (spec.COMMON_FAMILY, common_out, common_map),
         (spec.MOUSE_FAMILY, mouse_out, mouse_map),
     )
