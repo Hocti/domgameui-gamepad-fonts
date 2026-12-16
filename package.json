@@ -56,5 +56,14 @@
 		"typescript": "latest",
 		"vite": "latest",
 		"vitest": "^4.1.10"
+	},
+	"publishConfig": {
+		"access": "public",
+		"exports": {
+			".": {
+				"types": "./dist/types/index.d.ts",
+				"import": "./dist/gamepad_fonts.mjs"
+			}
+		}
 	}
 }

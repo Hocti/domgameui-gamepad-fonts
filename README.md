@@ -1,5 +1,7 @@
 # gamepad_fonts
 
+[![npm version](https://img.shields.io/npm/v/gamepad_fonts.svg?logo=npm)](https://www.npmjs.com/package/gamepad_fonts)
+
 Colour webfonts of controller button glyphs (Xbox / PlayStation / Switch), built
 from dead-simple SVGs. Solves the "hardcoded `left Stick` / `🔼`" problem in
 [`gamepad_standardizer`](https://github.com/Hocti/gamepad_standardizer): a button is just a **character**
